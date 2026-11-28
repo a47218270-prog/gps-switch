@@ -30,11 +30,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.GPSSwitch">
 
-        <!-- Google Maps key. The real value comes from local.properties (MAPS_API_KEY). -->
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${MAPS_API_KEY}" />
-
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -44,6 +39,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Runs the location simulation in the background, with a notification. -->
+        <service
+            android:name=".simulation.MockLocationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <!-- Remembers the in-app language choice on Android 12 and older. -->
         <service

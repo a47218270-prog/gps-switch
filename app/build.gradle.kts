@@ -14,7 +14,6 @@ val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-val mapsApiKey: String = localProps.getProperty("MAPS_API_KEY") ?: "YOUR_GOOGLE_MAPS_API_KEY"
 val geocoderContact: String = localProps.getProperty("GEOCODER_CONTACT") ?: "set-GEOCODER_CONTACT-in-local.properties"
 
 android {
@@ -25,9 +24,8 @@ android {
         applicationId = "com.gpsswitch.locationchanger"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
-        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("String", "GEOCODER_CONTACT", "\"$geocoderContact\"")
     }
 
@@ -48,7 +46,9 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            // Code shrinking is switched on later, in Phase 8 (release APK).
+            // Signed with the same project key as the test builds, so it installs over them.
+            // To publish on Google Play later, replace it with your own private key.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }
@@ -100,8 +100,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     implementation(libs.play.services.location)
-    implementation(libs.play.services.maps)
-    implementation(libs.maps.compose)
+    implementation(libs.osmdroid.android)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
