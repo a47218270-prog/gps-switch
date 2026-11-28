@@ -91,7 +91,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r apk/app-debug.apk
-            adb logcat -c
+            adb logcat -c || true
             adb shell am start -W -n com.gpsswitch.locationchanger/.MainActivity
             sleep 20
             adb logcat -d > logcat.txt
