@@ -33,6 +33,13 @@ PY
   adb shell input tap $xy
 }
 
+# Fails unless the given text is visible on screen.
+expect_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
+  grep -q "text=\"$1\"" ui.xml || fail "expected to see '$1'"
+}
+
 adb install -r "$APK" || fail "install failed"
 adb logcat -c || true
 
@@ -42,6 +49,7 @@ if [ "$MODE" = "ui" ]; then
   tap_text "Map";       alive 8; shot "2-map"
   tap_text "Search country, city or neighborhood"; alive 3; shot "3-search"
   tap_text "Madinah";   alive 6; shot "4-map-madinah"
+  expect_text "Simulate this location"
   tap_text "Favorites"; alive 3; shot "5-favorites"
   tap_text "Settings";  alive 3; shot "6-settings"
   tap_text "العربية";   alive 6; shot "7-settings-arabic"
