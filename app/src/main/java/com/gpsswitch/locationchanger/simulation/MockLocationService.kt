@@ -31,7 +31,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.random.Random
 
 /**
  * The simulation engine. While it runs it tells Android, once a second, that the phone is at the chosen place.
@@ -156,9 +155,8 @@ class MockLocationService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun push(place: Place) {
-        // A tiny natural wobble (under 1 meter) so the position looks like a real GPS reading.
-        val lat = place.latitude + (Random.nextDouble() - 0.5) * 0.000008
-        val lng = place.longitude + (Random.nextDouble() - 0.5) * 0.000008
+        val lat = place.latitude
+        val lng = place.longitude
         for (provider in PROVIDERS) {
             try {
                 locationManager.setTestProviderLocation(provider, makeLocation(provider, lat, lng))
@@ -175,7 +173,7 @@ class MockLocationService : Service() {
         latitude = lat
         longitude = lng
         altitude = 600.0
-        accuracy = 3f + Random.nextFloat() * 2f
+        accuracy = 3f
         bearing = 0f
         speed = 0f
         time = System.currentTimeMillis()
