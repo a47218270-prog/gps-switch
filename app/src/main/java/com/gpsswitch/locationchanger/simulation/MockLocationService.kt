@@ -133,6 +133,8 @@ class MockLocationService : Service() {
     }
 
     /** Registers the test providers. Returns false if Android refuses (app not chosen as mock app). */
+    // Criteria.POWER_LOW / ACCURACY_FINE have the same values (1) as the newer ProviderProperties constants.
+    @SuppressLint("WrongConstant")
     private fun setUpProviders(): Boolean {
         for (provider in PROVIDERS) {
             try {

@@ -60,6 +60,11 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        // Print every lint problem in the GitHub log, not only the first.
+        textReport = true
+        textOutput = file("stdout")
+    }
     androidResources {
         // Lets Android 13+ show the per-app language picker.
         generateLocaleConfig = true
