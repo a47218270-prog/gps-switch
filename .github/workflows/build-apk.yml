@@ -1,6 +1,9 @@
 # Builds the app on GitHub's servers, so no computer is needed.
-# Every push to main (or a tap on "Run workflow") produces an APK you can download
-# from the Releases page: https://github.com/<owner>/<repo>/releases/latest/download/GPSSwitch.apk
+# Every push to main (or a tap on "Run workflow"):
+#   1. builds the debug APK and runs Android lint,
+#   2. installs it on an Android emulator, opens it and checks it does not crash,
+#   3. only if both pass, publishes it on the Releases page. The newest APK is always at:
+#      https://github.com/<owner>/<repo>/releases/latest/download/GPSSwitch.apk
 name: Build APK
 
 on:
@@ -36,10 +39,18 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "MAPS_API_KEY=${MAPS_API_KEY:-YOUR_GOOGLE_MAPS_API_KEY}" >> local.properties
 
-      - name: Build debug APK
+      - name: Build debug APK, run unit tests and lint
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug testDebugUnitTest lintDebug --stacktrace
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -48,19 +59,78 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      # Publishes the APK as a plain file on the Releases page, so it can be
-      # downloaded straight to a phone. The newest one is always at:
-      # https://github.com/<owner>/<repo>/releases/latest/download/GPSSwitch.apk
+  smoke-test:
+    # Opens the app on a real Android emulator and fails if it crashes.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [ 26, 34 ]
+    steps:
+      - name: Get the APK
+        uses: actions/download-artifact@v4
+        with:
+          name: GPSSwitch-debug-apk
+          path: apk
+
+      - name: Enable KVM (makes the emulator fast)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install, open and check for crashes
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r apk/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n com.gpsswitch.locationchanger/.MainActivity
+            sleep 20
+            adb logcat -d > logcat.txt
+            adb shell screencap -p /sdcard/screen.png && adb pull /sdcard/screen.png screen-api${{ matrix.api-level }}.png || true
+            if grep -E "FATAL EXCEPTION|AndroidRuntime: Process: com.gpsswitch" logcat.txt; then echo "App crashed"; grep -A30 "FATAL EXCEPTION" logcat.txt; exit 1; fi
+            adb shell pidof com.gpsswitch.locationchanger || (echo "App is not running"; exit 1)
+            echo "App opened and is still running"
+
+      - name: Upload screenshot and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-api${{ matrix.api-level }}
+          path: |
+            screen-api*.png
+            logcat.txt
+          if-no-files-found: ignore
+
+  release:
+    # Puts the tested APK on the Releases page as a plain file for phone download.
+    needs: smoke-test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the APK
+        uses: actions/download-artifact@v4
+        with:
+          name: GPSSwitch-debug-apk
+          path: apk
+
       - name: Publish APK as a GitHub Release
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk GPSSwitch.apk
+          cp apk/app-debug.apk GPSSwitch.apk
           TAG="build-${{ github.run_number }}"
           gh release create "$TAG" GPSSwitch.apk \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "GPS Switch - build ${{ github.run_number }}" \
-            --notes "Debug APK built from commit ${{ github.sha }}." \
+            --notes "Debug APK built from commit ${{ github.sha }}. Tested: opens without crashing on Android 8 (API 26) and Android 14 (API 34) emulators." \
             --latest
