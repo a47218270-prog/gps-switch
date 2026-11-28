@@ -9,6 +9,6 @@ data class Place(
     val favorite: Boolean = false
 ) {
     val coordinates get() = Coordinates(latitude, longitude)
-    /** "24.46720, 39.61110" */
-    val coordinatesText get() = "%.5f, %.5f".format(java.util.Locale.US, latitude, longitude)
+    /** "24.46720, 39.61110", kept left-to-right even inside Arabic text. */
+    val coordinatesText get() = "\u2066%.5f, %.5f\u2069".format(java.util.Locale.US, latitude, longitude)
 }

@@ -123,7 +123,7 @@ fun SearchScreen(
             if (state.query.isBlank()) {
                 item { SectionLabel(stringResource(R.string.search_cities_in, country.name(arabic))) }
                 items(country.cities, key = { it.nameEn }) { city ->
-                    ResultRow(Icons.Filled.LocationCity, city.name(arabic), "%.4f, %.4f".format(java.util.Locale.US, city.latitude, city.longitude)) {
+                    ResultRow(Icons.Filled.LocationCity, city.name(arabic), "\u2066%.4f, %.4f\u2069".format(java.util.Locale.US, city.latitude, city.longitude)) {
                         onPick(city.toPlace(arabic))
                     }
                 }

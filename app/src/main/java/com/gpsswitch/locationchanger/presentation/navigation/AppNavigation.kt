@@ -178,7 +178,8 @@ fun AppNavigation(vm: MainViewModel) {
                         onCountry = { vm.setCountry(it) },
                         onQuery = { vm.onQueryChange(it, arabic) },
                         onSubmit = { vm.runSearch(arabic) },
-                        onPick = { vm.select(it); navController.goTo(Tab.Map) }
+                        // Close the search first, so the Map tab does not reopen it later.
+                        onPick = { vm.select(it); navController.popBackStack(); navController.goTo(Tab.Map) }
                     )
                 }
                 composable(Tab.Favorites.route) {
