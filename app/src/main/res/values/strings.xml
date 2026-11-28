@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GPS Switch</string>
+    <string name="app_tagline">Location Changer</string>
+    <string name="phase1_title">Project is ready</string>
+    <string name="phase1_body">Phase 1 is complete: the project builds and runs. The map, search and simulation arrive in the next phases.</string>
+    <string name="status_idle">Simulation is off</string>
+    <string name="language_toggle">العربية</string>
+    <string name="theme_toggle_dark">Dark mode</string>
+    <string name="theme_toggle_light">Light mode</string>
+</resources>

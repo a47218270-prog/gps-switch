@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GPS Switch</string>
+    <string name="app_tagline">مغيّر الموقع</string>
+    <string name="phase1_title">المشروع جاهز</string>
+    <string name="phase1_body">اكتملت المرحلة الأولى: المشروع يُبنى ويعمل. الخريطة والبحث والمحاكاة تأتي في المراحل التالية.</string>
+    <string name="status_idle">المحاكاة متوقفة</string>
+    <string name="language_toggle">English</string>
+    <string name="theme_toggle_dark">الوضع الداكن</string>
+    <string name="theme_toggle_light">الوضع الفاتح</string>
+</resources>
