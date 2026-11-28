@@ -1,6 +1,6 @@
 # Builds the app on GitHub's servers, so no computer is needed.
 # Every push to main (or a tap on "Run workflow") produces an APK you can download
-# from the Actions tab > the latest run > Artifacts > "GPSSwitch-debug-apk".
+# from the Releases page: https://github.com/<owner>/<repo>/releases/latest/download/GPSSwitch.apk
 name: Build APK
 
 on:
@@ -8,6 +8,9 @@ on:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -44,3 +47,20 @@ jobs:
           name: GPSSwitch-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # Publishes the APK as a plain file on the Releases page, so it can be
+      # downloaded straight to a phone. The newest one is always at:
+      # https://github.com/<owner>/<repo>/releases/latest/download/GPSSwitch.apk
+      - name: Publish APK as a GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk GPSSwitch.apk
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" GPSSwitch.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "GPS Switch - build ${{ github.run_number }}" \
+            --notes "Debug APK built from commit ${{ github.sha }}." \
+            --latest
