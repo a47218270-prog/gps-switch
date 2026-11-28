@@ -137,9 +137,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleFavorite() = viewModelScope.launch {
+    /** Saves the chosen place as a favorite pin with the name the user typed. */
+    fun saveFavorite(name: String) = viewModelScope.launch {
         val place = _selected.value ?: return@launch
-        places.toggleFavorite(place.withFallbackName())
+        val named = place.copy(name = name.trim().ifBlank { place.name }).withFallbackName()
+        _selected.value = named
+        if (!places.isFavorite(named)) places.toggleFavorite(named)
+    }
+
+    fun unfavoriteSelected() = viewModelScope.launch {
+        _selected.value?.let { places.removeFavorite(it) }
     }
 
     fun removeFavorite(place: Place) = viewModelScope.launch { places.removeFavorite(place) }

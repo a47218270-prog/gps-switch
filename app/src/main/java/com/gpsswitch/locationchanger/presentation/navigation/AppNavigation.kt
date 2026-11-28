@@ -159,7 +159,10 @@ fun AppNavigation(vm: MainViewModel) {
                         onTap = { lat, lng -> vm.selectPoint(lat, lng, arabic) },
                         onEnterCoordinates = { lat, lng -> vm.selectPoint(lat, lng, arabic) },
                         onOpenSearch = { navController.navigate(SEARCH_ROUTE) },
-                        onToggleFavorite = vm::toggleFavorite,
+                        favorites = favorites,
+                        onPickFavorite = { vm.select(it) },
+                        onSaveFavorite = { vm.saveFavorite(it) },
+                        onRemoveFavorite = { vm.unfavoriteSelected() },
                         onStart = { start(null) },
                         onStop = vm::stopSimulation
                     )

@@ -96,4 +96,7 @@
     <string name="err_service_body">أوقف النظام المحاكاة بشكل غير متوقع. شغّلها مرة أخرى.</string>
     <string name="err_no_results_title">لا توجد نتائج</string>
     <string name="err_no_results_body">جرّب كتابة أخرى، أو أضف اسم المدينة.</string>
+    <string name="favorite_name">الاسم</string>
+    <string name="favorite_name_hint">مثال: البيت، العمل</string>
+    <string name="action_save">حفظ</string>
 </resources>

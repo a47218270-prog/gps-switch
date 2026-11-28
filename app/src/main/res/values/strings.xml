@@ -96,4 +96,7 @@
     <string name="err_service_body">The system stopped the simulation unexpectedly. Start it again.</string>
     <string name="err_no_results_title">No results</string>
     <string name="err_no_results_body">Try another spelling, or add the city name.</string>
+    <string name="favorite_name">Name</string>
+    <string name="favorite_name_hint">For example: Home, Work</string>
+    <string name="action_save">Save</string>
 </resources>

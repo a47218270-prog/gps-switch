@@ -75,7 +75,8 @@ import org.osmdroid.views.overlay.TilesOverlay
 private val Madinah = GeoPoint(24.4672, 39.6111)
 
 /**
- * The map (OpenStreetMap). Tap anywhere to choose that point; the app looks up its name.
+ * The map (OpenStreetMap). Tap (or long-press) anywhere to drop a pin; drag the pin to adjust it.
+ * The star saves the pin to Favorites with a name; saved favorites show as gold pins.
  * The card at the bottom starts or stops the simulation and saves the place to Favorites.
  */
 @Composable
@@ -83,6 +84,7 @@ fun MapScreen(
     darkTheme: Boolean,
     selected: Place?,
     selectedIsFavorite: Boolean,
+    favorites: List<Place>,
     simulation: SimulationState,
     error: AppError?,
     online: Boolean,
@@ -90,7 +92,9 @@ fun MapScreen(
     onTap: (Double, Double) -> Unit,
     onEnterCoordinates: (Double, Double) -> Unit,
     onOpenSearch: () -> Unit,
-    onToggleFavorite: () -> Unit,
+    onPickFavorite: (Place) -> Unit,
+    onSaveFavorite: (String) -> Unit,
+    onRemoveFavorite: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit
 ) {
@@ -98,10 +102,26 @@ fun MapScreen(
     val colors = MaterialTheme.colorScheme
     val running = simulation as? SimulationState.Running
     var showDialog by rememberSaveable { mutableStateOf(false) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnPickFavorite by rememberUpdatedState(onPickFavorite)
 
     val mapView = remember { createMap(context) { lat, lng -> currentOnTap(lat, lng) } }
-    val marker = remember { Marker(mapView).apply { setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM) } }
+    // The chosen spot: a pin you can drag with your finger to adjust it.
+    val marker = remember {
+        Marker(mapView).apply {
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            isDraggable = true
+            setOnMarkerClickListener { _, _ -> true }
+            setOnMarkerDragListener(object : Marker.OnMarkerDragListener {
+                override fun onMarkerDrag(m: Marker) = Unit
+                override fun onMarkerDragStart(m: Marker) = Unit
+                override fun onMarkerDragEnd(m: Marker) { currentOnTap(m.position.latitude, m.position.longitude) }
+            })
+        }
+    }
+    // Saved favorites, drawn as gold star pins. Tap one to choose it.
+    val favoriteMarkers = remember { mutableListOf<Marker>() }
 
     // Pause/resume the map with the screen, and free it when leaving.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -132,11 +152,30 @@ fun MapScreen(
             modifier = Modifier.fillMaxSize(),
             update = { map ->
                 map.overlayManager.tilesOverlay.setColorFilter(if (darkTheme) TilesOverlay.INVERT_COLORS else null)
+                map.overlays.removeAll(favoriteMarkers)
+                favoriteMarkers.clear()
+                favorites.filter { target == null || !it.near(target) }.forEach { fav ->
+                    favoriteMarkers += Marker(map).apply {
+                        position = GeoPoint(fav.latitude, fav.longitude)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        icon = ContextCompat.getDrawable(map.context, R.drawable.ic_pin_favorite)
+                        setOnMarkerClickListener { _, _ -> currentOnPickFavorite(fav); true }
+                    }
+                }
+                map.overlays.addAll(favoriteMarkers)
                 map.overlays.remove(marker)
                 if (target != null) {
                     marker.position = GeoPoint(target.latitude, target.longitude)
                     marker.title = target.name
-                    marker.icon = ContextCompat.getDrawable(map.context, if (running != null) R.drawable.ic_pin_active else R.drawable.ic_pin)
+                    marker.icon = ContextCompat.getDrawable(
+                        map.context,
+                        when {
+                            running != null -> R.drawable.ic_pin_active
+                            selectedIsFavorite -> R.drawable.ic_pin_favorite
+                            else -> R.drawable.ic_pin
+                        }
+                    )
+                    marker.isDraggable = running == null
                     map.overlays.add(marker)
                 }
                 map.invalidate()
@@ -197,7 +236,7 @@ fun MapScreen(
                                 )
                                 Text(target.coordinatesText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                             }
-                            FilledTonalIconButton(onClick = onToggleFavorite, enabled = running == null || selected?.near(running.place) == true) {
+                            FilledTonalIconButton(onClick = { if (selectedIsFavorite) onRemoveFavorite() else showSaveDialog = true }, enabled = running == null || selected?.near(running.place) == true) {
                                 Icon(
                                     if (selectedIsFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                                     contentDescription = stringResource(R.string.map_save_favorite),
@@ -230,6 +269,14 @@ fun MapScreen(
         }
     }
 
+    if (showSaveDialog && target != null) {
+        SaveFavoriteDialog(
+            initialName = target.name,
+            onDismiss = { showSaveDialog = false },
+            onSave = { name -> showSaveDialog = false; onSaveFavorite(name) }
+        )
+    }
+
     if (showDialog) {
         CoordinatesDialog(
             onDismiss = { showDialog = false },
@@ -250,6 +297,26 @@ private fun createMap(context: Context, onTap: (Double, Double) -> Unit): MapVie
         override fun singleTapConfirmedHelper(p: GeoPoint): Boolean { onTap(p.latitude, p.longitude); return true }
         override fun longPressHelper(p: GeoPoint): Boolean { onTap(p.latitude, p.longitude); return true }
     }))
+}
+
+/** Asks for a name before saving the pin to Favorites (for example "Home" or "Work"). */
+@Composable
+private fun SaveFavoriteDialog(initialName: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.map_save_favorite)) },
+        text = {
+            OutlinedTextField(
+                value = name, onValueChange = { name = it },
+                label = { Text(stringResource(R.string.favorite_name)) },
+                placeholder = { Text(stringResource(R.string.favorite_name_hint)) },
+                singleLine = true
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(name) }) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
 }
 
 /** Type latitude and longitude by hand. Shows a clear error for wrong values. */
