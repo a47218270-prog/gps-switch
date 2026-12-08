@@ -46,7 +46,11 @@ def authenticate(db: Session, username: str, password: str) -> tuple[bool, str |
     if not user:
         return False, "بيانات الدخول غير صحيحة"
 
-    if user.locked_until and user.locked_until > _now():
+    locked_until = user.locked_until
+    if locked_until and locked_until.tzinfo is None:
+        # SQLite يعيد قيمة بلا منطقة زمنية؛ نعاملها كـ UTC
+        locked_until = locked_until.replace(tzinfo=dt.timezone.utc)
+    if locked_until and locked_until > _now():
         return False, "الحساب مقفل مؤقتاً، حاول لاحقاً"
 
     if verify_password(user.password_hash, password):

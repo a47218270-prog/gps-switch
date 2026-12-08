@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from dataclasses import dataclass, field
 from io import BytesIO
 
@@ -81,8 +82,10 @@ def _parse_date(raw) -> dt.date | None:
     s = str(raw).strip()
     if not s:
         return None
+    # صيغة ISO (yyyy-mm-dd) لا تُقلب؛ غيرها يُفترض يوم/شهر/سنة (الشائع إقليمياً)
+    is_iso = bool(re.match(r"^\d{4}-\d{1,2}-\d{1,2}", s))
     try:
-        return dateparser.parse(s, dayfirst=True).date()
+        return dateparser.parse(s, dayfirst=not is_iso).date()
     except (ValueError, OverflowError):
         return None
 
