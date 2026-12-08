@@ -184,6 +184,71 @@ def export_excel(request: Request, batch_id: int, passport: int = 0, db=Depends(
     )
 
 
+# ----------------------------- تفاصيل الدفعة: مجموعات وتصاريح -----------------------------
+def _latest_permit(db, pilgrim_id: int) -> Permit | None:
+    return (
+        db.query(Permit)
+        .filter(Permit.pilgrim_id == pilgrim_id)
+        .order_by(Permit.created_at.desc())
+        .first()
+    )
+
+
+@app.get("/batch/{batch_id}", response_class=HTMLResponse)
+def batch_detail(request: Request, batch_id: int, db=Depends(get_db)):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    batch = db.get(Batch, batch_id)
+    if not batch:
+        return RedirectResponse(url="/", status_code=302)
+
+    groups = (
+        db.query(Group)
+        .filter(Group.batch_id == batch_id)
+        .order_by(Group.gender, Group.number)
+        .all()
+    )
+
+    def member_view(p: Pilgrim) -> dict:
+        permit = _latest_permit(db, p.id)
+        return {
+            "pilgrim": p,
+            "permit": permit,
+            "permit_status": permit.status if permit else "not_shown",
+            "can_notify": bool(p.consent_whatsapp and p.whatsapp),
+        }
+
+    group_views = []
+    for g in groups:
+        members = db.query(Pilgrim).filter(Pilgrim.group_id == g.id).order_by(Pilgrim.full_name).all()
+        group_views.append({"group": g, "members": [member_view(m) for m in members]})
+
+    # معتمَرون مقبولون بلا مجموعة (حالة نادرة)
+    ungrouped = (
+        db.query(Pilgrim)
+        .filter(Pilgrim.batch_id == batch_id, Pilgrim.excluded.is_(False), Pilgrim.group_id.is_(None))
+        .all()
+    )
+
+    # عدّادات التصاريح
+    counts = {"not_shown": 0, "ready": 0, "sent": 0}
+    for gv in group_views:
+        for m in gv["members"]:
+            counts[m["permit_status"]] = counts.get(m["permit_status"], 0) + 1
+
+    return templates.TemplateResponse(
+        "batch_detail.html",
+        {
+            "request": request,
+            "batch": batch,
+            "group_views": group_views,
+            "ungrouped": [member_view(p) for p in ungrouped],
+            "counts": counts,
+            "whatsapp_enabled": settings.whatsapp_enabled,
+        },
+    )
+
+
 # ----------------------------- رفع تصريح مستلَم -----------------------------
 @app.post("/pilgrim/{pilgrim_id}/permit")
 async def upload_permit(request: Request, pilgrim_id: int, file: UploadFile = Form(...),
@@ -196,7 +261,35 @@ async def upload_permit(request: Request, pilgrim_id: int, file: UploadFile = Fo
     if appointment:
         appt = dt.datetime.fromisoformat(appointment)
     permits_svc.archive_permit(db, pilgrim, content, appointment_at=appt)
-    return RedirectResponse(url="/", status_code=302)
+    return RedirectResponse(url=f"/batch/{pilgrim.batch_id}", status_code=302)
+
+
+@app.get("/permit/{permit_id}/download")
+def download_permit(request: Request, permit_id: int, db=Depends(get_db)):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    permit = db.get(Permit, permit_id)
+    if not permit:
+        return RedirectResponse(url="/", status_code=302)
+    content = permits_svc.read_permit_bytes(permit)
+    pilgrim = db.get(Pilgrim, permit.pilgrim_id)
+    group_no = pilgrim.group.number if pilgrim and pilgrim.group else "0"
+    batch = db.get(Batch, permit.batch_id)
+    # اسم الملف وفق النمط المطلوب، بدون رقم جواز
+    utf8_name = quote(f"{batch.name}_{batch.date_from}_مجموعة-{group_no}_{pilgrim.full_name}.pdf")
+    disposition = f"attachment; filename=\"permit-{permit.id}.pdf\"; filename*=UTF-8''{utf8_name}"
+    return Response(content=content, media_type="application/pdf",
+                    headers={"Content-Disposition": disposition})
+
+
+@app.post("/pilgrim/{pilgrim_id}/notify")
+def notify_pilgrim(request: Request, pilgrim_id: int, template: str = Form("rawdah_appointment"),
+                   db=Depends(get_db)):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    pilgrim = db.get(Pilgrim, pilgrim_id)
+    whatsapp.queue_notification(db, pilgrim, template)
+    return RedirectResponse(url=f"/batch/{pilgrim.batch_id}", status_code=302)
 
 
 # ----------------------------- فحص صحة -----------------------------
