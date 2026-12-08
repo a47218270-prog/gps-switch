@@ -64,6 +64,24 @@ docker compose up --build
 > مسار التشغيل (uvicorn + Postgres) عبر HTTP. بناء صورة Docker نفسه يتطلب خدمة
 > Docker على جهازك.
 
+## طابور الإشعارات وحالة التسليم (webhook)
+
+**تشغيل الطابور:**
+- يدوياً من اللوحة: زر «تشغيل الطابور الآن» (دورة واحدة).
+- تلقائياً كخدمة: `python -m app.worker` (يعالج كل `QUEUE_POLL_SECONDS`). في Docker توجد
+  خدمة `worker` منفصلة تعمل تلقائياً.
+
+**webhook حالة التسليم** (`/webhooks/whatsapp`):
+- في إعدادات Meta، اضبط Callback URL على `https://<نطاقك>/webhooks/whatsapp`
+  و Verify Token على قيمة `WHATSAPP_VERIFY_TOKEN`.
+- اضبط `WHATSAPP_APP_SECRET` بسرّ تطبيق Meta؛ كل طلب يُتحقَّق من توقيعه
+  (`X-Hub-Signature-256`) ويُرفض بدونه (fail-closed).
+- عند كل تحديث (sent/delivered/read/failed) يُطابَق عبر message id ويُحدَّث سجل الإشعار،
+  وتظهر العدّادات في اللوحة.
+
+> جُرّب هذا كله: تحقّق GET (200/403)، وPOST موقّع (تحديث السجل)، ورفض التوقيع الخاطئ (403)،
+> على Postgres حقيقي عبر HTTP.
+
 ## النشر الآمن
 - خلف **Cloudflare Tunnel + Cloudflare Access**، لا يُنشر على الإنترنت مباشرة.
 - Postgres للإنتاج، وبيانات الحساسة في متغيرات بيئة أو مدير أسرار لا في ملفات.

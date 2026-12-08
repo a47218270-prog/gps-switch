@@ -37,6 +37,21 @@ services:
       # يُفتح داخل الشبكة فقط؛ خلف Cloudflare Tunnel في الإنتاج
       - "127.0.0.1:8000:8000"
 
+  # عامل معالجة طابور الإشعارات (يعمل بشكل مستقل عن الويب)
+  worker:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-umrah}:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-umrah}
+    env_file:
+      - .env
+    volumes:
+      - storage:/app/data/storage
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+
 volumes:
   pgdata:
   storage:

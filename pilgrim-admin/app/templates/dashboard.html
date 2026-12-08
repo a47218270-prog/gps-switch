@@ -1,5 +1,29 @@
 {% extends "base.html" %}
 {% block body %}
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <h2 style="margin:0;">طابور الإشعارات</h2>
+    <form method="post" action="/notifications/process" style="margin:0;">
+      <button class="btn ok" type="submit">تشغيل الطابور الآن</button>
+    </form>
+  </div>
+  {% if flash %}<p class="okbox">{{ flash }}</p>{% endif %}
+  {% if not whatsapp_enabled %}
+  <p class="warnbox">إعداد واتساب غير مكتمل في <code>.env</code> — التشغيل سيعلّم المعلّق كـ «فشل».</p>
+  {% endif %}
+  <div class="qrow">
+    <div class="qstat"><b>{{ queue.queued }}</b><span>بالانتظار</span></div>
+    <div class="qstat"><b>{{ queue.sent }}</b><span>أُرسل</span></div>
+    <div class="qstat"><b>{{ queue.failed }}</b><span>فشل</span></div>
+    <div class="qstat"><b>{{ queue.delivery.get('delivered', 0) }}</b><span>سُلّم</span></div>
+    <div class="qstat"><b>{{ queue.delivery.get('read', 0) }}</b><span>قُرئ</span></div>
+    <div class="qstat"><b>{{ queue.delivery.get('failed', 0) }}</b><span>فشل التسليم</span></div>
+  </div>
+  <p class="muted" style="margin-bottom:0;">حالة التسليم تُحدَّث تلقائياً عبر webhook واتساب
+    (<code>/webhooks/whatsapp</code>). للتشغيل الدوري استخدم العامل: <code>python -m app.worker</code>.</p>
+</div>
+
 <div class="card">
   <h1>الدفعات</h1>
   <p class="muted">متابعة كل دفعة: المقبولون، المستبعدون، المجموعات، والتصاريح المرسلة.</p>
@@ -31,4 +55,13 @@
     </tbody>
   </table>
 </div>
+
+<style>
+  .qrow { display:flex; gap:12px; flex-wrap:wrap; margin:14px 0; }
+  .qstat { background:#0b1220; border:1px solid var(--line); border-radius:10px;
+           padding:10px 16px; text-align:center; min-width:96px; }
+  .qstat b { font-size:20px; display:block; } .qstat span { color:var(--muted); font-size:12px; }
+  .okbox { background:rgba(22,163,74,.15); color:#4ade80; padding:10px; border-radius:8px; margin:12px 0; }
+  .warnbox { background:rgba(180,83,9,.15); color:#fbbf24; padding:10px; border-radius:8px; margin:12px 0; }
+</style>
 {% endblock %}

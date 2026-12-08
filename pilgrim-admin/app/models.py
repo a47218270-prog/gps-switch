@@ -139,6 +139,10 @@ class Notification(Base):
     status: Mapped[str] = mapped_column(String(20), default="queued")  # queued|sent|failed
     provider_msg_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # حالة التسليم من webhook واتساب: sent|delivered|read|failed
+    delivery_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    delivery_detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    delivery_updated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
