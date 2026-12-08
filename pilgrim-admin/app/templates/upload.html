@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h1>رفع دفعة جديدة</h1>
+  <p class="muted">ارفع ملف Excel أو CSV يحتوي أعمدة: الاسم، الجنسية، الجنس، رقم الجواز
+     (واختيارياً: تاريخ الميلاد، رقم التأشيرة، الجوال، العائلة، الموافقة).</p>
+  <form method="post" action="/upload" enctype="multipart/form-data">
+    <label>اسم الدفعة</label>
+    <input name="name" required placeholder="مثال: دفعة رمضان 1">
+    <div class="row">
+      <div>
+        <label>من تاريخ</label>
+        <input name="date_from" type="date" required>
+      </div>
+      <div>
+        <label>إلى تاريخ</label>
+        <input name="date_to" type="date" required>
+      </div>
+    </div>
+    <label>الملف (Excel / CSV)</label>
+    <input name="file" type="file" accept=".xlsx,.xls,.csv,.tsv" required>
+    <button class="btn" type="submit" style="margin-top:16px;">رفع ومراجعة</button>
+  </form>
+</div>
+{% endblock %}

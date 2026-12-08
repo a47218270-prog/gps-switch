@@ -1,0 +1,205 @@
+"""تطبيق الويب (FastAPI): صفحة دخول محمية، رفع ومراجعة، لوحة متابعة، وتصدير.
+
+يُفتح داخل شبكة المكتب أو خلف Cloudflare Access، ولا يُنشر مباشرة على الإنترنت.
+"""
+from __future__ import annotations
+
+import datetime as dt
+from contextlib import asynccontextmanager
+from urllib.parse import quote
+
+from fastapi import Depends, FastAPI, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+
+from .config import get_settings
+from .db import get_db, init_db
+from .ingest.importer import import_from_file
+from .models import Batch, Group, Notification, Permit, Pilgrim
+from .security import authenticate, current_user, ensure_admin
+from .services import excel_export, grouping, permits as permits_svc, processing, whatsapp
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """عند الإقلاع: إنشاء الجداول وحساب المشرف."""
+    init_db()
+    from .db import SessionLocal
+
+    db = SessionLocal()
+    try:
+        ensure_admin(db)
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(title="نظام إدارة دفعات المعتمرين", lifespan=lifespan)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret,
+    max_age=settings.session_max_age_minutes * 60,
+    same_site="lax",
+    https_only=False,  # خلف Cloudflare Tunnel يمكن ضبطه True
+)
+
+templates = Jinja2Templates(directory="app/templates")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+# مراجعات مؤقتة في الذاكرة بانتظار تأكيد المشرف (مفتاحها معرّف الدفعة)
+_pending_reviews: dict[int, list[processing.ReviewRow]] = {}
+
+
+def _guard(request: Request) -> str | None:
+    return current_user(request)
+
+
+# ----------------------------- المصادقة -----------------------------
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request):
+    return templates.TemplateResponse("login.html", {"request": request, "error": None})
+
+
+@app.post("/login")
+def login_submit(request: Request, username: str = Form(...), password: str = Form(...),
+                 db=Depends(get_db)):
+    ok, err = authenticate(db, username, password)
+    if not ok:
+        return templates.TemplateResponse("login.html", {"request": request, "error": err},
+                                          status_code=401)
+    request.session["user"] = username
+    return RedirectResponse(url="/", status_code=302)
+
+
+@app.get("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse(url="/login", status_code=302)
+
+
+# ----------------------------- لوحة المتابعة -----------------------------
+@app.get("/", response_class=HTMLResponse)
+def dashboard(request: Request, db=Depends(get_db)):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+
+    batches = db.query(Batch).order_by(Batch.created_at.desc()).all()
+    rows = []
+    for b in batches:
+        accepted = db.query(Pilgrim).filter(Pilgrim.batch_id == b.id,
+                                            Pilgrim.excluded.is_(False)).count()
+        excluded = db.query(Pilgrim).filter(Pilgrim.batch_id == b.id,
+                                            Pilgrim.excluded.is_(True)).count()
+        groups = db.query(Group).filter(Group.batch_id == b.id).count()
+        permits_sent = db.query(Permit).filter(Permit.batch_id == b.id,
+                                               Permit.status == "sent").count()
+        rows.append({"batch": b, "accepted": accepted, "excluded": excluded,
+                     "groups": groups, "permits_sent": permits_sent})
+
+    return templates.TemplateResponse("dashboard.html", {"request": request, "rows": rows})
+
+
+# ----------------------------- إنشاء دفعة + رفع -----------------------------
+@app.get("/upload", response_class=HTMLResponse)
+def upload_page(request: Request):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    return templates.TemplateResponse("upload.html", {"request": request})
+
+
+@app.post("/upload")
+async def upload_submit(
+    request: Request,
+    name: str = Form(...),
+    date_from: str = Form(...),
+    date_to: str = Form(...),
+    file: UploadFile = Form(...),
+    db=Depends(get_db),
+):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+
+    batch = Batch(
+        name=name,
+        date_from=dt.date.fromisoformat(date_from),
+        date_to=dt.date.fromisoformat(date_to),
+        status="open",
+    )
+    db.add(batch)
+    db.commit()
+    db.refresh(batch)
+
+    content = await file.read()
+    result = import_from_file(content, file.filename or "upload.xlsx")
+    rows = processing.review_records(db, batch, result.records)
+    _pending_reviews[batch.id] = rows
+
+    return RedirectResponse(url=f"/review/{batch.id}", status_code=302)
+
+
+@app.get("/review/{batch_id}", response_class=HTMLResponse)
+def review_page(request: Request, batch_id: int, db=Depends(get_db)):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    batch = db.get(Batch, batch_id)
+    rows = _pending_reviews.get(batch_id, [])
+    accepted = [r for r in rows if r.accepted]
+    excluded = [r for r in rows if not r.accepted]
+    return templates.TemplateResponse(
+        "review.html",
+        {"request": request, "batch": batch, "accepted": accepted, "excluded": excluded},
+    )
+
+
+@app.post("/review/{batch_id}/confirm")
+def review_confirm(request: Request, batch_id: int, db=Depends(get_db)):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    batch = db.get(Batch, batch_id)
+    rows = _pending_reviews.pop(batch_id, [])
+    processing.persist_review(db, batch, rows)
+    grouping.build_groups(db, batch)
+    return RedirectResponse(url="/", status_code=302)
+
+
+# ----------------------------- تصدير Excel -----------------------------
+@app.get("/batch/{batch_id}/excel")
+def export_excel(request: Request, batch_id: int, passport: int = 0, db=Depends(get_db)):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    batch = db.get(Batch, batch_id)
+    data = excel_export.build_batch_workbook(db, batch, include_passport_last4=bool(passport))
+    # ترويسة HTTP تقبل latin-1 فقط؛ لذا اسم ASCII بسيط + النسخة العربية بترميز RFC 5987
+    ascii_name = f"batch-{batch.id}.xlsx"
+    utf8_name = quote(f"دفعة-{batch.id}-{batch.name}.xlsx")
+    disposition = f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{utf8_name}"
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": disposition},
+    )
+
+
+# ----------------------------- رفع تصريح مستلَم -----------------------------
+@app.post("/pilgrim/{pilgrim_id}/permit")
+async def upload_permit(request: Request, pilgrim_id: int, file: UploadFile = Form(...),
+                        appointment: str = Form(""), db=Depends(get_db)):
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    pilgrim = db.get(Pilgrim, pilgrim_id)
+    content = await file.read()
+    appt = None
+    if appointment:
+        appt = dt.datetime.fromisoformat(appointment)
+    permits_svc.archive_permit(db, pilgrim, content, appointment_at=appt)
+    return RedirectResponse(url="/", status_code=302)
+
+
+# ----------------------------- فحص صحة -----------------------------
+@app.get("/health")
+def health():
+    return {"status": "ok", "whatsapp_enabled": settings.whatsapp_enabled}
