@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str = ""
     whatsapp_access_token: str = ""
     whatsapp_api_version: str = "v21.0"
+    # رمز تحقّق webhook (تختاره أنت وتضعه في إعدادات Meta) وسرّ التطبيق للتحقق من التوقيع
+    whatsapp_verify_token: str = ""
+    whatsapp_app_secret: str = ""
+
+    # عامل معالجة الطابور (worker): الفاصل بين الدورات، وعدد الإشعارات في الدورة
+    queue_poll_seconds: int = 30
+    queue_batch_size: int = 50
 
     @property
     def whatsapp_enabled(self) -> bool:

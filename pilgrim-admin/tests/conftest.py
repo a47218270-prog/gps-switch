@@ -21,6 +21,8 @@ os.environ["FIELD_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
 # واتساب "مفعّل" بقيم وهمية (سنعترض الاتصال الفعلي في الاختبارات)
 os.environ["WHATSAPP_PHONE_NUMBER_ID"] = "test-phone-id"
 os.environ["WHATSAPP_ACCESS_TOKEN"] = "test-token"
+os.environ["WHATSAPP_VERIFY_TOKEN"] = "verify-123"
+os.environ["WHATSAPP_APP_SECRET"] = "app-secret-123"
 
 import datetime as dt  # noqa: E402
 from io import BytesIO  # noqa: E402

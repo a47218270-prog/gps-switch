@@ -9,8 +9,8 @@ import datetime as dt
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import Depends, FastAPI, Form, Request, Response, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -83,9 +83,13 @@ def logout(request: Request):
 
 # ----------------------------- لوحة المتابعة -----------------------------
 @app.get("/", response_class=HTMLResponse)
-def dashboard(request: Request, db=Depends(get_db)):
+def dashboard(request: Request, qsent: int | None = None, qfailed: int | None = None, db=Depends(get_db)):
     if not _guard(request):
         return RedirectResponse(url="/login", status_code=302)
+
+    flash = None
+    if qsent is not None or qfailed is not None:
+        flash = f"معالجة الطابور: أُرسل {qsent or 0}، فشل {qfailed or 0}"
 
     batches = db.query(Batch).order_by(Batch.created_at.desc()).all()
     rows = []
@@ -104,7 +108,27 @@ def dashboard(request: Request, db=Depends(get_db)):
             }
         )
 
-    return templates.TemplateResponse("dashboard.html", {"request": request, "rows": rows})
+    queue = whatsapp.queue_stats(db)
+    return templates.TemplateResponse(
+        "dashboard.html",
+        {
+            "request": request,
+            "rows": rows,
+            "queue": queue,
+            "whatsapp_enabled": settings.whatsapp_enabled,
+            "flash": flash,
+        },
+    )
+
+
+# ----------------------------- طابور الإشعارات -----------------------------
+@app.post("/notifications/process")
+def notifications_process(request: Request, db=Depends(get_db)):
+    """يشغّل دورة واحدة لمعالجة طابور الإشعارات (إرسال المعلّق)."""
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    result = whatsapp.process_queue(db, limit=settings.queue_batch_size)
+    return RedirectResponse(url=f"/?qsent={result['sent']}&qfailed={result['failed']}", status_code=302)
 
 
 # ----------------------------- إنشاء دفعة + رفع -----------------------------
@@ -321,7 +345,42 @@ def send_permit(request: Request, permit_id: int, db=Depends(get_db)):
     )
 
 
+# ----------------------------- webhook حالة التسليم من واتساب -----------------------------
+@app.get("/webhooks/whatsapp")
+def whatsapp_webhook_verify(request: Request):
+    """تحقّق اشتراك Meta: يعيد hub.challenge إذا طابق رمز التحقّق."""
+    params = request.query_params
+    challenge = whatsapp.verify_webhook(
+        params.get("hub.mode"), params.get("hub.verify_token"), params.get("hub.challenge")
+    )
+    if challenge is None:
+        return PlainTextResponse("forbidden", status_code=403)
+    return PlainTextResponse(challenge)
+
+
+@app.post("/webhooks/whatsapp")
+async def whatsapp_webhook_receive(request: Request, db=Depends(get_db)):
+    """يستقبل تحديثات حالة التسليم. يتحقّق من التوقيع ثم يحدّث الإشعارات."""
+    body = await request.body()
+    signature = request.headers.get("X-Hub-Signature-256")
+    if not whatsapp.verify_signature(body, signature):
+        return JSONResponse({"error": "invalid signature"}, status_code=403)
+    import json
+
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        return JSONResponse({"error": "bad json"}, status_code=400)
+    result = whatsapp.handle_status_webhook(db, payload)
+    # واتساب يتوقّع 200 دائماً عند النجاح
+    return JSONResponse({"ok": True, **result})
+
+
 # ----------------------------- فحص صحة -----------------------------
 @app.get("/health")
 def health():
-    return {"status": "ok", "whatsapp_enabled": settings.whatsapp_enabled}
+    return {
+        "status": "ok",
+        "whatsapp_enabled": settings.whatsapp_enabled,
+        "webhook_configured": bool(settings.whatsapp_app_secret and settings.whatsapp_verify_token),
+    }
