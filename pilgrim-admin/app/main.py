@@ -195,12 +195,19 @@ def _latest_permit(db, pilgrim_id: int) -> Permit | None:
 
 
 @app.get("/batch/{batch_id}", response_class=HTMLResponse)
-def batch_detail(request: Request, batch_id: int, db=Depends(get_db)):
+def batch_detail(request: Request, batch_id: int, sent: int | None = None,
+                 status: str | None = None, db=Depends(get_db)):
     if not _guard(request):
         return RedirectResponse(url="/login", status_code=302)
     batch = db.get(Batch, batch_id)
     if not batch:
         return RedirectResponse(url="/", status_code=302)
+
+    flash = None
+    if sent and status:
+        label = {"sent": "تم إرسال التصريح ✅", "skipped": "التصريح مُرسَل مسبقاً",
+                 "failed": "تعذّر الإرسال ❌"}.get(status, status)
+        flash = {"ok": status in ("sent", "skipped"), "text": label}
 
     groups = (
         db.query(Group)
@@ -245,6 +252,7 @@ def batch_detail(request: Request, batch_id: int, db=Depends(get_db)):
             "ungrouped": [member_view(p) for p in ungrouped],
             "counts": counts,
             "whatsapp_enabled": settings.whatsapp_enabled,
+            "flash": flash,
         },
     )
 
@@ -290,6 +298,22 @@ def notify_pilgrim(request: Request, pilgrim_id: int, template: str = Form("rawd
     pilgrim = db.get(Pilgrim, pilgrim_id)
     whatsapp.queue_notification(db, pilgrim, template)
     return RedirectResponse(url=f"/batch/{pilgrim.batch_id}", status_code=302)
+
+
+@app.post("/permit/{permit_id}/send")
+def send_permit(request: Request, permit_id: int, db=Depends(get_db)):
+    """يرسل ملف التصريح للمعتمر نفسه عبر واتساب (قالب مستند معتمد)."""
+    if not _guard(request):
+        return RedirectResponse(url="/login", status_code=302)
+    permit = db.get(Permit, permit_id)
+    if not permit:
+        return RedirectResponse(url="/", status_code=302)
+    result = whatsapp.send_permit_document(db, permit)
+    # نمرّر نتيجة مختصرة عبر معامل URL لعرضها
+    return RedirectResponse(
+        url=f"/batch/{permit.batch_id}?sent={permit.pilgrim_id}&status={result['status']}",
+        status_code=302,
+    )
 
 
 # ----------------------------- فحص صحة -----------------------------

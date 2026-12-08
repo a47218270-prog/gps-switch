@@ -22,8 +22,11 @@
     <div class="stat"><b>{{ group_views|length }}</b><span>مجموعات</span></div>
   </div>
 
+  {% if flash %}
+  <p class="{{ 'okbox' if flash.ok else 'warnbox' }}">{{ flash.text }}</p>
+  {% endif %}
   {% if not whatsapp_enabled %}
-  <p class="warnbox">إعداد واتساب غير مكتمل في <code>.env</code> — أزرار الإشعار ستضع الرسالة في الطابور فقط دون إرسال فعلي.</p>
+  <p class="warnbox">إعداد واتساب غير مكتمل في <code>.env</code> — أزرار الإشعار/الإرسال ستسجّل الحالة فقط دون إرسال فعلي.</p>
   {% endif %}
 </div>
 
@@ -55,6 +58,12 @@
         <td class="actions">
           {% if m.permit and m.permit.status != 'not_shown' %}
             <a class="btn small" href="/permit/{{ m.permit.id }}/download">تنزيل PDF</a>
+            {% if m.can_notify %}
+            <form method="post" action="/permit/{{ m.permit.id }}/send" style="display:inline;"
+                  onsubmit="return confirm('إرسال التصريح إلى {{ m.pilgrim.full_name }} على رقمه عبر واتساب؟');">
+              <button class="btn small ok" type="submit">إرسال التصريح</button>
+            </form>
+            {% endif %}
           {% endif %}
           <button class="btn small" type="button"
                   onclick="document.getElementById('up-{{ m.pilgrim.id }}').classList.toggle('open')">
@@ -117,6 +126,7 @@
                 padding:10px; border-radius:8px; }
   .uploadform input[type=file], .uploadform input[type=datetime-local] { width:auto; }
   .warnbox { background:rgba(180,83,9,.15); color:#fbbf24; padding:10px; border-radius:8px; margin-top:14px; }
+  .okbox { background:rgba(22,163,74,.15); color:#4ade80; padding:10px; border-radius:8px; margin-top:14px; }
   form { margin:0; }
 </style>
 {% endblock %}
