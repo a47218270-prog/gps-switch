@@ -1,0 +1,42 @@
+# تشغيل النظام كاملاً بأمر واحد: التطبيق + Postgres
+# الاستخدام:
+#   cp .env.example .env   ثم املأ المفاتيح (FIELD_ENCRYPTION_KEY, SESSION_SECRET, ...)
+#   docker compose up --build
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-umrah}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-umrah}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-umrah} -d ${POSTGRES_DB:-umrah}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # لا نكشف منفذ قاعدة البيانات خارجياً إلا عند الحاجة للتطوير
+    # ports:
+    #   - "5432:5432"
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # يتجاوز DATABASE_URL في .env ليشير إلى خدمة db داخل الشبكة
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-umrah}:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-umrah}
+    env_file:
+      - .env
+    volumes:
+      # تخزين الملفات المرفوعة والتصاريح يبقى بين عمليات التشغيل
+      - storage:/app/data/storage
+    ports:
+      # يُفتح داخل الشبكة فقط؛ خلف Cloudflare Tunnel في الإنتاج
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  pgdata:
+  storage:

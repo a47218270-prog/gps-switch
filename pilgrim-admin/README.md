@@ -42,6 +42,28 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 ثم افتح <http://127.0.0.1:8000> وادخل بـ `ADMIN_USERNAME` / `ADMIN_PASSWORD` من `.env`.
 
+## التشغيل عبر Docker (التطبيق + Postgres بأمر واحد)
+
+```bash
+cd pilgrim-admin
+cp .env.example .env
+# املأ المفاتيح في .env:
+python -c "from cryptography.fernet import Fernet; print('FIELD_ENCRYPTION_KEY=', Fernet.generate_key().decode())"
+python -c "import secrets; print('SESSION_SECRET=', secrets.token_urlsafe(48))"
+# واضبط POSTGRES_PASSWORD و ADMIN_PASSWORD بقيم قوية
+
+docker compose up --build
+```
+
+يرفع هذا خدمتين: `db` (Postgres 16) و`app` (FastAPI). التطبيق ينتظر جهوزية قاعدة
+البيانات (healthcheck) ثم ينشئ الجداول وحساب المشرف تلقائياً. الواجهة على
+<http://127.0.0.1:8000> (مربوطة بـ localhost فقط؛ ضعها خلف Cloudflare Tunnel في الإنتاج).
+الملفات والتصاريح تُحفظ في volume باسم `storage`، وبيانات Postgres في `pgdata`.
+
+> اختُبِر منطق التطبيق وكل الاختبارات (37) على **Postgres 16 حقيقي**، كما جُرّب
+> مسار التشغيل (uvicorn + Postgres) عبر HTTP. بناء صورة Docker نفسه يتطلب خدمة
+> Docker على جهازك.
+
 ## النشر الآمن
 - خلف **Cloudflare Tunnel + Cloudflare Access**، لا يُنشر على الإنترنت مباشرة.
 - Postgres للإنتاج، وبيانات الحساسة في متغيرات بيئة أو مدير أسرار لا في ملفات.
