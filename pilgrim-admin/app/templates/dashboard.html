@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h1>الدفعات</h1>
+  <p class="muted">متابعة كل دفعة: المقبولون، المستبعدون، المجموعات، والتصاريح المرسلة.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>الدفعة</th><th>التواريخ</th><th>الحالة</th>
+        <th>مقبول</th><th>مستبعد</th><th>مجموعات</th><th>تصاريح مرسلة</th><th>تصدير</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.batch.name }}</td>
+        <td class="muted">{{ r.batch.date_from }} ← {{ r.batch.date_to }}</td>
+        <td><span class="pill {{ 'ok' if r.batch.status=='confirmed' else 'bad' }}">{{ r.batch.status }}</span></td>
+        <td>{{ r.accepted }}</td>
+        <td>{{ r.excluded }}</td>
+        <td>{{ r.groups }}</td>
+        <td>{{ r.permits_sent }}</td>
+        <td>
+          <a class="btn" href="/batch/{{ r.batch.id }}">تفاصيل</a>
+          <a class="btn" href="/batch/{{ r.batch.id }}/excel">Excel</a>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="muted">لا توجد دفعات بعد. ابدأ من «رفع دفعة».</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+name: pilgrim-admin tests
+
+on:
+  push:
+    paths:
+      - 'pilgrim-admin/**'
+      - '.github/workflows/pilgrim-admin-tests.yml'
+  pull_request:
+    paths:
+      - 'pilgrim-admin/**'
+      - '.github/workflows/pilgrim-admin-tests.yml'
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pilgrim-admin
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: pilgrim-admin/requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: pytest

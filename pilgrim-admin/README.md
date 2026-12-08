@@ -1,0 +1,53 @@
+# نظام إدارة دفعات المعتمرين (الطبقة الإدارية)
+
+نظام إدارة بيانات ومخرجات لشركة عمرة: استيراد المعتمرين، منع التكرار، فلترة الأعمار،
+تكوين المجموعات، تصدير Excel، أرشفة التصاريح المستلَمة رسمياً، وإشعارات واتساب رسمية.
+
+> **ما لا يفعله النظام:** لا يفتح تطبيق نسك، ولا يحجز، ولا يتصل بأي جهاز/محاكي،
+> ولا يولّد أو يعدّل أي تصريح أو رمز QR. هو نظام إدارة بيانات ومخرجات فقط.
+> عملية الحجز نفسها تتم بالطريقة التي تقرّها المنصة.
+
+## المكوّنات
+
+| الطبقة | الملف | الدور |
+|--------|-------|-------|
+| الإعداد | `app/config.py` | قراءة الإعدادات من `.env` |
+| قاعدة البيانات | `app/db.py`, `app/models.py` | Postgres (أو SQLite للتطوير) |
+| التشفير | `app/crypto.py` | تشفير رقم الجواز + بصمة منع التكرار |
+| الاستيراد | `app/ingest/importer.py` | قراءة Excel/CSV → سجل موحّد |
+| المعالجة | `app/services/processing.py` | تكرار + أعمار + مراجعة |
+| المجموعات | `app/services/grouping.py` | 4 نفس الجنس، العائلة معاً |
+| التصدير | `app/services/excel_export.py` | ملف Excel (مقبولون + مستبعدون) |
+| التصاريح | `app/services/permits.py` | أرشفة + بصمة SHA-256 + حذف بعد المدة |
+| واتساب | `app/services/whatsapp.py` | WhatsApp Cloud API الرسمي + قوالب |
+| الأمان | `app/security.py` | argon2 + قفل + جلسة |
+| الواجهة | `app/main.py`, `app/templates/` | FastAPI + قوالب |
+
+## التشغيل محلياً (SQLite للتجربة)
+
+```bash
+cd pilgrim-admin
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+cp .env.example .env
+# ولّد المفاتيح واملأها في .env:
+python -c "from cryptography.fernet import Fernet; print('FIELD_ENCRYPTION_KEY=', Fernet.generate_key().decode())"
+python -c "import secrets; print('SESSION_SECRET=', secrets.token_urlsafe(48))"
+# للتجربة بدون Postgres، اضبط في .env:
+#   DATABASE_URL=sqlite:///./data/dev.db
+
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+ثم افتح <http://127.0.0.1:8000> وادخل بـ `ADMIN_USERNAME` / `ADMIN_PASSWORD` من `.env`.
+
+## النشر الآمن
+- خلف **Cloudflare Tunnel + Cloudflare Access**، لا يُنشر على الإنترنت مباشرة.
+- Postgres للإنتاج، وبيانات الحساسة في متغيرات بيئة أو مدير أسرار لا في ملفات.
+- الملفات المرفوعة والتصاريح تُخزَّن مشفّرة على القرص.
+
+## أعمدة ملف الإدخال المقبولة
+مطلوبة: الاسم، الجنسية، الجنس، رقم الجواز.
+اختيارية: تاريخ الميلاد، رقم التأشيرة، الجوال/واتساب، العائلة، الموافقة.
+تُقبل الأسماء بالعربية أو الإنجليزية (انظر `COLUMN_ALIASES`).

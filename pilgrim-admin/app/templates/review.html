@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h1>مراجعة الدفعة: {{ batch.name }}</h1>
+  <p class="muted">راجع المقبولين والمستبعدين قبل التأكيد. عند التأكيد تُحفظ السجلات
+     وتُقترح المجموعات تلقائياً (4 من نفس الجنس، مع إبقاء العائلة معاً).</p>
+
+  <h2>المقبولون ({{ accepted|length }})</h2>
+  <table>
+    <thead><tr><th>الاسم</th><th>الجنسية</th><th>الجنس</th><th>العائلة</th></tr></thead>
+    <tbody>
+      {% for r in accepted %}
+      <tr>
+        <td>{{ r.record.full_name }}</td>
+        <td>{{ r.record.nationality }}</td>
+        <td>{{ 'ذكر' if r.record.gender=='M' else 'أنثى' }}</td>
+        <td class="muted">{{ r.record.family_key or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:22px;">المستبعدون ({{ excluded|length }})</h2>
+  <table>
+    <thead><tr><th>الاسم</th><th>الجنسية</th><th>السبب</th></tr></thead>
+    <tbody>
+      {% for r in excluded %}
+      <tr>
+        <td>{{ r.record.full_name }}</td>
+        <td>{{ r.record.nationality }}</td>
+        <td><span class="pill bad">{{ r.reason }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3" class="muted">لا مستبعدين.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <form method="post" action="/review/{{ batch.id }}/confirm" style="margin-top:18px;">
+    <button class="btn ok" type="submit">تأكيد وحفظ + تكوين المجموعات</button>
+    <a class="btn warn" href="/">إلغاء</a>
+  </form>
+</div>
+{% endblock %}

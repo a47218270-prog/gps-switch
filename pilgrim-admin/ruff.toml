@@ -1,0 +1,13 @@
+# إعدادات ruff لفحص جودة وتنسيق كود pilgrim-admin
+line-length = 110
+target-version = "py312"
+
+[lint]
+# E/W: أخطاء وتحذيرات pycodestyle، F: pyflakes، I: ترتيب الاستيراد،
+# UP: تحديث صيغ بايثون، B: أخطاء شائعة (bugbear)
+select = ["E", "W", "F", "I", "UP", "B"]
+# B008: استدعاء دالة في قيمة افتراضية — نمط FastAPI القياسي (Depends/Form)، ليس خطأً هنا
+ignore = ["B008"]
+
+[format]
+quote-style = "double"

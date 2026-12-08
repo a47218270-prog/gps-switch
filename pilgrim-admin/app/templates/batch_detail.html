@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل الدفعة: {{ batch.name }}{% endblock %}
+{% block body %}
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <div>
+      <h1 style="margin-bottom:4px;">{{ batch.name }}</h1>
+      <span class="muted">{{ batch.date_from }} ← {{ batch.date_to }}
+        · الحالة: <span class="pill {{ 'ok' if batch.status=='confirmed' else 'bad' }}">{{ batch.status }}</span></span>
+    </div>
+    <div>
+      <a class="btn" href="/batch/{{ batch.id }}/excel">تنزيل Excel</a>
+      <a class="btn" href="/">← اللوحة</a>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:16px;">
+    <div class="stat"><b>{{ counts.not_shown }}</b><span>لم يظهر التصريح</span></div>
+    <div class="stat"><b>{{ counts.ready }}</b><span>جاهز</span></div>
+    <div class="stat"><b>{{ counts.sent }}</b><span>أُرسل</span></div>
+    <div class="stat"><b>{{ group_views|length }}</b><span>مجموعات</span></div>
+  </div>
+
+  {% if flash %}
+  <p class="{{ 'okbox' if flash.ok else 'warnbox' }}">{{ flash.text }}</p>
+  {% endif %}
+  {% if not whatsapp_enabled %}
+  <p class="warnbox">إعداد واتساب غير مكتمل في <code>.env</code> — أزرار الإشعار/الإرسال ستسجّل الحالة فقط دون إرسال فعلي.</p>
+  {% endif %}
+</div>
+
+{% for gv in group_views %}
+<div class="card">
+  <h2>
+    مجموعة {{ gv.group.number }}
+    <span class="pill {{ 'ok' if gv.group.gender=='M' else 'bad' }}">
+      {{ 'رجال' if gv.group.gender=='M' else 'نساء' }}</span>
+    <span class="muted" style="font-size:13px;">({{ gv.members|length }} أفراد)</span>
+  </h2>
+  <table>
+    <thead>
+      <tr><th>الاسم</th><th>الجنسية</th><th>الموعد</th><th>التصريح</th><th>إجراءات</th></tr>
+    </thead>
+    <tbody>
+      {% for m in gv.members %}
+      <tr>
+        <td>{{ m.pilgrim.full_name }}</td>
+        <td class="muted">{{ m.pilgrim.nationality }}</td>
+        <td class="muted">
+          {{ m.permit.appointment_at.strftime('%Y-%m-%d %H:%M') if m.permit and m.permit.appointment_at else '—' }}
+        </td>
+        <td>
+          {% if m.permit_status == 'sent' %}<span class="pill ok">أُرسل</span>
+          {% elif m.permit_status == 'ready' %}<span class="pill ok">جاهز</span>
+          {% else %}<span class="pill bad">لم يظهر</span>{% endif %}
+        </td>
+        <td class="actions">
+          {% if m.permit and m.permit.status != 'not_shown' %}
+            <a class="btn small" href="/permit/{{ m.permit.id }}/download">تنزيل PDF</a>
+            {% if m.can_notify %}
+            <form method="post" action="/permit/{{ m.permit.id }}/send" style="display:inline;"
+                  onsubmit="return confirm('إرسال التصريح إلى {{ m.pilgrim.full_name }} على رقمه عبر واتساب؟');">
+              <button class="btn small ok" type="submit">إرسال التصريح</button>
+            </form>
+            {% endif %}
+          {% endif %}
+          <button class="btn small" type="button"
+                  onclick="document.getElementById('up-{{ m.pilgrim.id }}').classList.toggle('open')">
+            رفع تصريح
+          </button>
+          {% if m.can_notify %}
+          <form method="post" action="/pilgrim/{{ m.pilgrim.id }}/notify" style="display:inline;">
+            <input type="hidden" name="template" value="rawdah_appointment">
+            <button class="btn small ok" type="submit">إشعار موعد</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      <tr id="up-{{ m.pilgrim.id }}" class="uploadrow">
+        <td colspan="5">
+          <form method="post" action="/pilgrim/{{ m.pilgrim.id }}/permit"
+                enctype="multipart/form-data" class="uploadform">
+            <span class="muted">ملف التصريح (PDF مستلَم رسمياً):</span>
+            <input name="file" type="file" accept="application/pdf" required>
+            <span class="muted">الموعد:</span>
+            <input name="appointment" type="datetime-local">
+            <button class="btn small" type="submit">حفظ وأرشفة</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card"><p class="muted">لا توجد مجموعات بعد لهذه الدفعة.</p></div>
+{% endfor %}
+
+{% if ungrouped %}
+<div class="card">
+  <h2>بلا مجموعة ({{ ungrouped|length }})</h2>
+  <table>
+    <thead><tr><th>الاسم</th><th>الجنسية</th><th>الجنس</th></tr></thead>
+    <tbody>
+      {% for m in ungrouped %}
+      <tr>
+        <td>{{ m.pilgrim.full_name }}</td>
+        <td class="muted">{{ m.pilgrim.nationality }}</td>
+        <td>{{ 'ذكر' if m.pilgrim.gender=='M' else 'أنثى' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<style>
+  .stat { background:#0b1220; border:1px solid var(--line); border-radius:10px;
+          padding:12px 16px; text-align:center; min-width:120px; }
+  .stat b { font-size:22px; display:block; } .stat span { color:var(--muted); font-size:13px; }
+  .btn.small { padding:5px 10px; font-size:13px; margin-inline-start:4px; }
+  .actions { white-space:nowrap; }
+  .uploadrow { display:none; } .uploadrow.open { display:table-row; }
+  .uploadform { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#0b1220;
+                padding:10px; border-radius:8px; }
+  .uploadform input[type=file], .uploadform input[type=datetime-local] { width:auto; }
+  .warnbox { background:rgba(180,83,9,.15); color:#fbbf24; padding:10px; border-radius:8px; margin-top:14px; }
+  .okbox { background:rgba(22,163,74,.15); color:#4ade80; padding:10px; border-radius:8px; margin-top:14px; }
+  form { margin:0; }
+</style>
+{% endblock %}
