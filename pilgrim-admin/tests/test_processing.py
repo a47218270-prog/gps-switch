@@ -6,8 +6,14 @@ from app.services import processing
 
 
 def _rec(name, passport, nat="مصري", gender="M", birth=dt.date(1990, 1, 1), family=None):
-    return UnifiedRecord(full_name=name, nationality=nat, gender=gender,
-                         birth_date=birth, passport_no=passport, family_key=family)
+    return UnifiedRecord(
+        full_name=name,
+        nationality=nat,
+        gender=gender,
+        birth_date=birth,
+        passport_no=passport,
+        family_key=family,
+    )
 
 
 def test_age_on_boundary():

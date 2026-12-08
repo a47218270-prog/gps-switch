@@ -3,6 +3,7 @@
 يقبل أسماء أعمدة عربية أو إنجليزية شائعة، ويعيد قائمة بسجلات موحّدة
 بالإضافة إلى قائمة بالأخطاء لكل صف لم يُقرأ.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -75,7 +76,7 @@ def _parse_gender(raw) -> str | None:
 def _parse_date(raw) -> dt.date | None:
     if raw is None or (isinstance(raw, float) and pd.isna(raw)):
         return None
-    if isinstance(raw, (dt.datetime, pd.Timestamp)):
+    if isinstance(raw, dt.datetime | pd.Timestamp):
         return raw.date()
     if isinstance(raw, dt.date):
         return raw

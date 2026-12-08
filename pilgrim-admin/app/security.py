@@ -1,4 +1,5 @@
 """المصادقة: كلمات مرور argon2، قفل بعد محاولات فاشلة، وحماية المسارات بالجلسة."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -31,13 +32,14 @@ def ensure_admin(db: Session) -> None:
     """ينشئ حساب المشرف من متغيرات البيئة إن لم يوجد."""
     user = db.query(AdminUser).filter(AdminUser.username == settings.admin_username).first()
     if not user:
-        db.add(AdminUser(username=settings.admin_username,
-                         password_hash=hash_password(settings.admin_password)))
+        db.add(
+            AdminUser(username=settings.admin_username, password_hash=hash_password(settings.admin_password))
+        )
         db.commit()
 
 
 def _now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
+    return dt.datetime.now(dt.UTC)
 
 
 def authenticate(db: Session, username: str, password: str) -> tuple[bool, str | None]:
@@ -49,7 +51,7 @@ def authenticate(db: Session, username: str, password: str) -> tuple[bool, str |
     locked_until = user.locked_until
     if locked_until and locked_until.tzinfo is None:
         # SQLite يعيد قيمة بلا منطقة زمنية؛ نعاملها كـ UTC
-        locked_until = locked_until.replace(tzinfo=dt.timezone.utc)
+        locked_until = locked_until.replace(tzinfo=dt.UTC)
     if locked_until and locked_until > _now():
         return False, "الحساب مقفل مؤقتاً، حاول لاحقاً"
 

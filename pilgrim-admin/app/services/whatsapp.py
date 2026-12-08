@@ -6,6 +6,7 @@
   • لا يُرسل إلا لمن سجّل موافقته (consent_whatsapp=True).
   • مفتاح منع التكرار يضمن عدم إرسال نفس الرسالة مرتين.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -76,8 +77,7 @@ def _upload_media(content: bytes, filename: str, mime: str = "application/pdf") 
         return resp.json()["id"]
 
 
-def send_permit_document(db: Session, permit, template: str = "permit_document",
-                         lang: str = "ar") -> dict:
+def send_permit_document(db: Session, permit, template: str = "permit_document", lang: str = "ar") -> dict:
     """يرسل ملف التصريح (PDF المؤرشف) للمعتمر نفسه فقط عبر قالب مستند معتمد.
 
     الضوابط:
@@ -103,8 +103,7 @@ def send_permit_document(db: Session, permit, template: str = "permit_document",
     if existing and existing.status == "sent":
         return {"status": "skipped", "detail": "سبق إرسال هذا التصريح"}
 
-    note = existing or Notification(pilgrim_id=pilgrim.id, template=template,
-                                    dedup_key=key, status="queued")
+    note = existing or Notification(pilgrim_id=pilgrim.id, template=template, dedup_key=key, status="queued")
     if not existing:
         db.add(note)
 
@@ -123,9 +122,7 @@ def send_permit_document(db: Session, permit, template: str = "permit_document",
         components = [
             {
                 "type": "header",
-                "parameters": [
-                    {"type": "document", "document": {"id": media_id, "filename": doc_name}}
-                ],
+                "parameters": [{"type": "document", "document": {"id": media_id, "filename": doc_name}}],
             },
             {
                 "type": "body",

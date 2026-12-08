@@ -2,6 +2,7 @@
 
 يُفتح داخل شبكة المكتب أو خلف Cloudflare Access، ولا يُنشر مباشرة على الإنترنت.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -17,9 +18,10 @@ from starlette.middleware.sessions import SessionMiddleware
 from .config import get_settings
 from .db import get_db, init_db
 from .ingest.importer import import_from_file
-from .models import Batch, Group, Notification, Permit, Pilgrim
+from .models import Batch, Group, Permit, Pilgrim
 from .security import authenticate, current_user, ensure_admin
-from .services import excel_export, grouping, permits as permits_svc, processing, whatsapp
+from .services import excel_export, grouping, processing, whatsapp
+from .services import permits as permits_svc
 
 settings = get_settings()
 
@@ -65,12 +67,10 @@ def login_page(request: Request):
 
 
 @app.post("/login")
-def login_submit(request: Request, username: str = Form(...), password: str = Form(...),
-                 db=Depends(get_db)):
+def login_submit(request: Request, username: str = Form(...), password: str = Form(...), db=Depends(get_db)):
     ok, err = authenticate(db, username, password)
     if not ok:
-        return templates.TemplateResponse("login.html", {"request": request, "error": err},
-                                          status_code=401)
+        return templates.TemplateResponse("login.html", {"request": request, "error": err}, status_code=401)
     request.session["user"] = username
     return RedirectResponse(url="/", status_code=302)
 
@@ -90,15 +90,19 @@ def dashboard(request: Request, db=Depends(get_db)):
     batches = db.query(Batch).order_by(Batch.created_at.desc()).all()
     rows = []
     for b in batches:
-        accepted = db.query(Pilgrim).filter(Pilgrim.batch_id == b.id,
-                                            Pilgrim.excluded.is_(False)).count()
-        excluded = db.query(Pilgrim).filter(Pilgrim.batch_id == b.id,
-                                            Pilgrim.excluded.is_(True)).count()
+        accepted = db.query(Pilgrim).filter(Pilgrim.batch_id == b.id, Pilgrim.excluded.is_(False)).count()
+        excluded = db.query(Pilgrim).filter(Pilgrim.batch_id == b.id, Pilgrim.excluded.is_(True)).count()
         groups = db.query(Group).filter(Group.batch_id == b.id).count()
-        permits_sent = db.query(Permit).filter(Permit.batch_id == b.id,
-                                               Permit.status == "sent").count()
-        rows.append({"batch": b, "accepted": accepted, "excluded": excluded,
-                     "groups": groups, "permits_sent": permits_sent})
+        permits_sent = db.query(Permit).filter(Permit.batch_id == b.id, Permit.status == "sent").count()
+        rows.append(
+            {
+                "batch": b,
+                "accepted": accepted,
+                "excluded": excluded,
+                "groups": groups,
+                "permits_sent": permits_sent,
+            }
+        )
 
     return templates.TemplateResponse("dashboard.html", {"request": request, "rows": rows})
 
@@ -186,17 +190,13 @@ def export_excel(request: Request, batch_id: int, passport: int = 0, db=Depends(
 
 # ----------------------------- تفاصيل الدفعة: مجموعات وتصاريح -----------------------------
 def _latest_permit(db, pilgrim_id: int) -> Permit | None:
-    return (
-        db.query(Permit)
-        .filter(Permit.pilgrim_id == pilgrim_id)
-        .order_by(Permit.created_at.desc())
-        .first()
-    )
+    return db.query(Permit).filter(Permit.pilgrim_id == pilgrim_id).order_by(Permit.created_at.desc()).first()
 
 
 @app.get("/batch/{batch_id}", response_class=HTMLResponse)
-def batch_detail(request: Request, batch_id: int, sent: int | None = None,
-                 status: str | None = None, db=Depends(get_db)):
+def batch_detail(
+    request: Request, batch_id: int, sent: int | None = None, status: str | None = None, db=Depends(get_db)
+):
     if not _guard(request):
         return RedirectResponse(url="/login", status_code=302)
     batch = db.get(Batch, batch_id)
@@ -205,16 +205,14 @@ def batch_detail(request: Request, batch_id: int, sent: int | None = None,
 
     flash = None
     if sent and status:
-        label = {"sent": "تم إرسال التصريح ✅", "skipped": "التصريح مُرسَل مسبقاً",
-                 "failed": "تعذّر الإرسال ❌"}.get(status, status)
+        label = {
+            "sent": "تم إرسال التصريح ✅",
+            "skipped": "التصريح مُرسَل مسبقاً",
+            "failed": "تعذّر الإرسال ❌",
+        }.get(status, status)
         flash = {"ok": status in ("sent", "skipped"), "text": label}
 
-    groups = (
-        db.query(Group)
-        .filter(Group.batch_id == batch_id)
-        .order_by(Group.gender, Group.number)
-        .all()
-    )
+    groups = db.query(Group).filter(Group.batch_id == batch_id).order_by(Group.gender, Group.number).all()
 
     def member_view(p: Pilgrim) -> dict:
         permit = _latest_permit(db, p.id)
@@ -259,8 +257,13 @@ def batch_detail(request: Request, batch_id: int, sent: int | None = None,
 
 # ----------------------------- رفع تصريح مستلَم -----------------------------
 @app.post("/pilgrim/{pilgrim_id}/permit")
-async def upload_permit(request: Request, pilgrim_id: int, file: UploadFile = Form(...),
-                        appointment: str = Form(""), db=Depends(get_db)):
+async def upload_permit(
+    request: Request,
+    pilgrim_id: int,
+    file: UploadFile = Form(...),
+    appointment: str = Form(""),
+    db=Depends(get_db),
+):
     if not _guard(request):
         return RedirectResponse(url="/login", status_code=302)
     pilgrim = db.get(Pilgrim, pilgrim_id)
@@ -286,13 +289,15 @@ def download_permit(request: Request, permit_id: int, db=Depends(get_db)):
     # اسم الملف وفق النمط المطلوب، بدون رقم جواز
     utf8_name = quote(f"{batch.name}_{batch.date_from}_مجموعة-{group_no}_{pilgrim.full_name}.pdf")
     disposition = f"attachment; filename=\"permit-{permit.id}.pdf\"; filename*=UTF-8''{utf8_name}"
-    return Response(content=content, media_type="application/pdf",
-                    headers={"Content-Disposition": disposition})
+    return Response(
+        content=content, media_type="application/pdf", headers={"Content-Disposition": disposition}
+    )
 
 
 @app.post("/pilgrim/{pilgrim_id}/notify")
-def notify_pilgrim(request: Request, pilgrim_id: int, template: str = Form("rawdah_appointment"),
-                   db=Depends(get_db)):
+def notify_pilgrim(
+    request: Request, pilgrim_id: int, template: str = Form("rawdah_appointment"), db=Depends(get_db)
+):
     if not _guard(request):
         return RedirectResponse(url="/login", status_code=302)
     pilgrim = db.get(Pilgrim, pilgrim_id)

@@ -1,4 +1,4 @@
-from app.crypto import dedup_fingerprint, decrypt, encrypt, last4
+from app.crypto import decrypt, dedup_fingerprint, encrypt, last4
 
 
 def test_encrypt_decrypt_roundtrip():

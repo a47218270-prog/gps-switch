@@ -29,12 +29,19 @@ def test_login_lockout_after_attempts(client):
 
 
 def test_full_upload_review_confirm_excel(auth_client, make_xlsx):
-    data = make_xlsx([
-        {"الاسم": "محمد", "الجنسية": "مصري", "الجنس": "ذكر", "رقم الجواز": "A1"},
-        {"الاسم": "علي", "الجنسية": "مصري", "الجنس": "ذكر", "رقم الجواز": "A2"},
-        {"الاسم": "طفل", "الجنسية": "مصري", "الجنس": "ذكر",
-         "تاريخ الميلاد": "2024-01-01", "رقم الجواز": "A3"},
-    ])
+    data = make_xlsx(
+        [
+            {"الاسم": "محمد", "الجنسية": "مصري", "الجنس": "ذكر", "رقم الجواز": "A1"},
+            {"الاسم": "علي", "الجنسية": "مصري", "الجنس": "ذكر", "رقم الجواز": "A2"},
+            {
+                "الاسم": "طفل",
+                "الجنسية": "مصري",
+                "الجنس": "ذكر",
+                "تاريخ الميلاد": "2024-01-01",
+                "رقم الجواز": "A3",
+            },
+        ]
+    )
     r = auth_client.post(
         "/upload",
         data={"name": "دفعة ويب", "date_from": "2026-03-01", "date_to": "2026-03-10"},
@@ -58,10 +65,18 @@ def test_full_upload_review_confirm_excel(auth_client, make_xlsx):
 def test_permit_upload_download_and_send(auth_client, make_xlsx, monkeypatch):
     from tests.conftest import MINI_PDF
 
-    data = make_xlsx([
-        {"الاسم": "محمد", "الجنسية": "مصري", "الجنس": "ذكر", "رقم الجواز": "A1",
-         "واتساب": "+201", "موافقة": "نعم"},
-    ])
+    data = make_xlsx(
+        [
+            {
+                "الاسم": "محمد",
+                "الجنسية": "مصري",
+                "الجنس": "ذكر",
+                "رقم الجواز": "A1",
+                "واتساب": "+201",
+                "موافقة": "نعم",
+            },
+        ]
+    )
     r = auth_client.post(
         "/upload",
         data={"name": "دفعة", "date_from": "2026-03-01", "date_to": "2026-03-10"},

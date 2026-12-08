@@ -5,6 +5,7 @@
   • حساب بصمة SHA-256 لإثبات أن الملف المحفوظ هو نفسه الذي رُفع.
   • ربط التصريح بالمعتمر الصحيح فقط.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -82,12 +83,8 @@ def read_permit_bytes(permit: Permit) -> bytes:
 
 def purge_expired(db: Session) -> int:
     """يحذف التصاريح التي مضى على موعدها أكثر من PERMIT_RETENTION_DAYS. يعيد العدد المحذوف."""
-    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=settings.permit_retention_days)
-    expired = (
-        db.query(Permit)
-        .filter(Permit.appointment_at.isnot(None), Permit.appointment_at < cutoff)
-        .all()
-    )
+    cutoff = dt.datetime.now(dt.UTC) - dt.timedelta(days=settings.permit_retention_days)
+    expired = db.query(Permit).filter(Permit.appointment_at.isnot(None), Permit.appointment_at < cutoff).all()
     count = 0
     for permit in expired:
         if permit.file_path and os.path.exists(permit.file_path):

@@ -3,6 +3,7 @@
 مهم: نضبط متغيرات البيئة قبل أي استيراد لوحدات app، لأن المحرك والإعدادات
 تُنشأ عند الاستيراد.
 """
+
 import os
 import tempfile
 
@@ -63,6 +64,7 @@ def batch(db):
 @pytest.fixture
 def make_xlsx():
     """يعيد دالة تحوّل قائمة dicts إلى bytes لملف Excel."""
+
     def _make(records: list[dict]) -> bytes:
         buf = BytesIO()
         pd.DataFrame(records).to_excel(buf, index=False)

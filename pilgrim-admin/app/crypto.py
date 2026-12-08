@@ -2,6 +2,7 @@
 
 رقم الجواز يُخزَّن مشفّراً، ولا يظهر كاملاً في الواجهة أو السجلات — آخر 4 أرقام فقط.
 """
+
 import hashlib
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -16,7 +17,7 @@ def _fernet() -> Fernet:
     if not key:
         raise RuntimeError(
             "FIELD_ENCRYPTION_KEY غير مضبوط. ولّده بـ: "
-            "python -c \"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\""
+            'python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'
         )
     return Fernet(key.encode())
 

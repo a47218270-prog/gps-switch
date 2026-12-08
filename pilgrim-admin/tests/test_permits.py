@@ -10,9 +10,15 @@ from tests.conftest import MINI_PDF
 def _pilgrim(db, batch, **kw):
     from app.crypto import dedup_fingerprint, encrypt
 
-    p = Pilgrim(batch_id=batch.id, full_name=kw.get("name", "محمد"), nationality="مصري",
-                gender="M", passport_enc=encrypt("A1"),
-                passport_fp=dedup_fingerprint("A1", "مصري"), **{k: v for k, v in kw.items() if k != "name"})
+    p = Pilgrim(
+        batch_id=batch.id,
+        full_name=kw.get("name", "محمد"),
+        nationality="مصري",
+        gender="M",
+        passport_enc=encrypt("A1"),
+        passport_fp=dedup_fingerprint("A1", "مصري"),
+        **{k: v for k, v in kw.items() if k != "name"},
+    )
     db.add(p)
     db.commit()
     db.refresh(p)
@@ -52,12 +58,16 @@ def test_read_detects_tamper(db, batch):
 def test_purge_expired(db, batch):
     p = _pilgrim(db, batch)
     old = permits_svc.archive_permit(
-        db, p, MINI_PDF,
-        appointment_at=dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=60),
+        db,
+        p,
+        MINI_PDF,
+        appointment_at=dt.datetime.now(dt.UTC) - dt.timedelta(days=60),
     )
     fresh = permits_svc.archive_permit(
-        db, p, MINI_PDF,
-        appointment_at=dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=5),
+        db,
+        p,
+        MINI_PDF,
+        appointment_at=dt.datetime.now(dt.UTC) + dt.timedelta(days=5),
     )
     deleted = permits_svc.purge_expired(db)
     assert deleted == 1

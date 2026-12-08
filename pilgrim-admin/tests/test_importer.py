@@ -4,10 +4,19 @@ from app.ingest.importer import import_from_file
 
 
 def test_import_arabic_columns(make_xlsx):
-    data = make_xlsx([
-        {"الاسم": "محمد", "الجنسية": "مصري", "الجنس": "ذكر",
-         "تاريخ الميلاد": "1990-01-02", "رقم الجواز": "A1", "واتساب": "+201", "موافقة": "نعم"},
-    ])
+    data = make_xlsx(
+        [
+            {
+                "الاسم": "محمد",
+                "الجنسية": "مصري",
+                "الجنس": "ذكر",
+                "تاريخ الميلاد": "1990-01-02",
+                "رقم الجواز": "A1",
+                "واتساب": "+201",
+                "موافقة": "نعم",
+            },
+        ]
+    )
     res = import_from_file(data, "f.xlsx")
     assert not res.errors
     assert len(res.records) == 1
@@ -20,9 +29,11 @@ def test_import_arabic_columns(make_xlsx):
 
 
 def test_import_english_columns(make_xlsx):
-    data = make_xlsx([
-        {"name": "Ali", "nationality": "EGY", "sex": "female", "passport": "B2"},
-    ])
+    data = make_xlsx(
+        [
+            {"name": "Ali", "nationality": "EGY", "sex": "female", "passport": "B2"},
+        ]
+    )
     res = import_from_file(data, "f.xlsx")
     assert not res.errors
     assert res.records[0].gender == "F"
@@ -37,10 +48,12 @@ def test_missing_required_column_reports_error(make_xlsx):
 
 
 def test_row_with_unknown_gender_is_error(make_xlsx):
-    data = make_xlsx([
-        {"الاسم": "محمد", "الجنسية": "مصري", "الجنس": "غير", "رقم الجواز": "A1"},
-        {"الاسم": "علي", "الجنسية": "مصري", "الجنس": "ذكر", "رقم الجواز": "A2"},
-    ])
+    data = make_xlsx(
+        [
+            {"الاسم": "محمد", "الجنسية": "مصري", "الجنس": "غير", "رقم الجواز": "A1"},
+            {"الاسم": "علي", "الجنسية": "مصري", "الجنس": "ذكر", "رقم الجواز": "A2"},
+        ]
+    )
     res = import_from_file(data, "f.xlsx")
     assert len(res.records) == 1  # الصف الصالح فقط
     assert len(res.errors) == 1

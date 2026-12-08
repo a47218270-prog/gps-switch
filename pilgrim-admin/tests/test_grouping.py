@@ -6,8 +6,14 @@ from app.services import grouping, processing
 
 
 def _rec(name, passport, gender="M", family=None):
-    return UnifiedRecord(full_name=name, nationality="مصري", gender=gender,
-                         birth_date=dt.date(1990, 1, 1), passport_no=passport, family_key=family)
+    return UnifiedRecord(
+        full_name=name,
+        nationality="مصري",
+        gender=gender,
+        birth_date=dt.date(1990, 1, 1),
+        passport_no=passport,
+        family_key=family,
+    )
 
 
 def _seed(db, batch, records):
@@ -16,8 +22,9 @@ def _seed(db, batch, records):
 
 
 def test_groups_are_same_gender_and_sized(db, batch):
-    records = [_rec(f"m{i}", f"M{i}", "M") for i in range(4)] + \
-              [_rec(f"f{i}", f"F{i}", "F") for i in range(4)]
+    records = [_rec(f"m{i}", f"M{i}", "M") for i in range(4)] + [
+        _rec(f"f{i}", f"F{i}", "F") for i in range(4)
+    ]
     _seed(db, batch, records)
     summary = grouping.build_groups(db, batch, size=4)
     assert summary["M"]["groups"] == 1 and summary["M"]["members"] == 4

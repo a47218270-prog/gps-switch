@@ -6,9 +6,16 @@ from tests.conftest import MINI_PDF
 
 
 def _pilgrim(db, batch, consent=True, wa="+201"):
-    p = Pilgrim(batch_id=batch.id, full_name="محمد", nationality="مصري", gender="M",
-                passport_enc=encrypt("A1"), passport_fp=dedup_fingerprint("A1", "مصري"),
-                whatsapp=wa, consent_whatsapp=consent)
+    p = Pilgrim(
+        batch_id=batch.id,
+        full_name="محمد",
+        nationality="مصري",
+        gender="M",
+        passport_enc=encrypt("A1"),
+        passport_fp=dedup_fingerprint("A1", "مصري"),
+        whatsapp=wa,
+        consent_whatsapp=consent,
+    )
     db.add(p)
     db.commit()
     db.refresh(p)

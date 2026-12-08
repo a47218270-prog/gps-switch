@@ -1,4 +1,5 @@
 """تكوين المجموعات: حجم ثابت (افتراضياً 4)، نفس الجنس، مع إبقاء العائلة معاً قدر الإمكان."""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -46,15 +47,13 @@ def build_groups(db: Session, batch: Batch, size: int | None = None) -> dict:
     db.query(Group).filter(Group.batch_id == batch.id).delete()
     db.flush()
 
-    accepted = (
-        db.query(Pilgrim)
-        .filter(Pilgrim.batch_id == batch.id, Pilgrim.excluded.is_(False))
-        .all()
-    )
+    accepted = db.query(Pilgrim).filter(Pilgrim.batch_id == batch.id, Pilgrim.excluded.is_(False)).all()
 
     number = 0
-    summary = {"M": {"groups": 0, "members": 0, "incomplete": 0},
-               "F": {"groups": 0, "members": 0, "incomplete": 0}}
+    summary = {
+        "M": {"groups": 0, "members": 0, "incomplete": 0},
+        "F": {"groups": 0, "members": 0, "incomplete": 0},
+    }
 
     for gender in ("M", "F"):
         members = [p for p in accepted if p.gender == gender]

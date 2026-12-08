@@ -1,5 +1,7 @@
 """إعدادات التطبيق — تُقرأ من متغيرات البيئة / ملف .env."""
+
 from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 

@@ -3,6 +3,7 @@
 لا تظهر أرقام الجوازات افتراضياً. إذا طُلبت صراحةً (include_passport_last4=True)
 تظهر آخر 4 أرقام فقط.
 """
+
 from __future__ import annotations
 
 from io import BytesIO
@@ -42,8 +43,7 @@ def build_batch_workbook(db: Session, batch: Batch, include_passport_last4: bool
     ws.title = "المقبولون"
     ws.sheet_view.rightToLeft = True
 
-    headers = ["الاسم", "الجنسية", "الجنس", "رقم المجموعة",
-               "تاريخ ووقت الموعد", "حالة التصريح", "ملاحظات"]
+    headers = ["الاسم", "الجنسية", "الجنس", "رقم المجموعة", "تاريخ ووقت الموعد", "حالة التصريح", "ملاحظات"]
     if include_passport_last4:
         headers.insert(1, "آخر4 جواز")
     ws.append(headers)
@@ -56,18 +56,12 @@ def build_batch_workbook(db: Session, batch: Batch, include_passport_last4: bool
     )
 
     for p in accepted:
-        permit = (
-            db.query(Permit)
-            .filter(Permit.pilgrim_id == p.id)
-            .order_by(Permit.created_at.desc())
-            .first()
-        )
+        permit = db.query(Permit).filter(Permit.pilgrim_id == p.id).order_by(Permit.created_at.desc()).first()
         appt = permit.appointment_at.strftime("%Y-%m-%d %H:%M") if permit and permit.appointment_at else ""
         pstatus = _permit_status_ar(permit.status if permit else None)
         group_no = p.group.number if p.group else ""
 
-        row = [p.full_name, p.nationality, "ذكر" if p.gender == "M" else "أنثى",
-               group_no, appt, pstatus, ""]
+        row = [p.full_name, p.nationality, "ذكر" if p.gender == "M" else "أنثى", group_no, appt, pstatus, ""]
         if include_passport_last4:
             pp = last4(decrypt(p.passport_enc)) if p.passport_enc else ""
             row.insert(1, pp)
@@ -86,8 +80,7 @@ def build_batch_workbook(db: Session, batch: Batch, include_passport_last4: bool
         .all()
     )
     for p in excluded:
-        ws2.append([p.full_name, p.nationality,
-                    "ذكر" if p.gender == "M" else "أنثى", p.exclude_reason or ""])
+        ws2.append([p.full_name, p.nationality, "ذكر" if p.gender == "M" else "أنثى", p.exclude_reason or ""])
     _style_header(ws2, 4)
 
     buf = BytesIO()

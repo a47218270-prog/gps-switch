@@ -1,4 +1,5 @@
 """إعداد الاتصال بقاعدة البيانات وجلسات SQLAlchemy."""
+
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine

@@ -1,4 +1,5 @@
 """نماذج قاعدة البيانات."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -75,8 +76,8 @@ class Pilgrim(Base):
     gender: Mapped[str] = mapped_column(String(1), nullable=False)  # M|F
     birth_date: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
 
-    passport_enc: Mapped[str | None] = mapped_column(Text, nullable=True)   # مشفّر
-    passport_fp: Mapped[str] = mapped_column(String(64), nullable=False)    # بصمة لمنع التكرار
+    passport_enc: Mapped[str | None] = mapped_column(Text, nullable=True)  # مشفّر
+    passport_fp: Mapped[str] = mapped_column(String(64), nullable=False)  # بصمة لمنع التكرار
     visa_no: Mapped[str | None] = mapped_column(String(60), nullable=True)
     whatsapp: Mapped[str | None] = mapped_column(String(30), nullable=True)
     consent_whatsapp: Mapped[bool] = mapped_column(Boolean, default=False)

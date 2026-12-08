@@ -8,14 +8,20 @@ from app.services import excel_export, grouping, processing
 
 
 def _rec(name, passport, gender="M"):
-    return UnifiedRecord(full_name=name, nationality="مصري", gender=gender,
-                         birth_date=dt.date(1990, 1, 1), passport_no=passport)
+    return UnifiedRecord(
+        full_name=name,
+        nationality="مصري",
+        gender=gender,
+        birth_date=dt.date(1990, 1, 1),
+        passport_no=passport,
+    )
 
 
 def _seed(db, batch):
     records = [_rec("محمد", "A1"), _rec("طفل", "A2", gender="M")]
-    records[1] = UnifiedRecord(full_name="طفل", nationality="مصري", gender="M",
-                               birth_date=dt.date(2024, 1, 1), passport_no="A2")
+    records[1] = UnifiedRecord(
+        full_name="طفل", nationality="مصري", gender="M", birth_date=dt.date(2024, 1, 1), passport_no="A2"
+    )
     rows = processing.review_records(db, batch, records)
     processing.persist_review(db, batch, rows)
     grouping.build_groups(db, batch)
